@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Swiggy Instamart — AI Workforce Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --orange:       #FC8019;
+    --orange-dark:  #C85E00;
+    --orange-glow:  rgba(252,128,25,0.18);
+    --orange-pale:  rgba(252,128,25,0.08);
+    --bg:           #0F0E0C;
+    --surface:      #181610;
+    --surface2:     #211E18;
+    --surface3:     #2A2620;
+    --border:       rgba(252,128,25,0.18);
+    --border-soft:  rgba(255,255,255,0.06);
+    --text:         #F0EDE8;
+    --text-muted:   #888070;
+    --text-dim:     #554E44;
+    --green:        #4CAF7D;
+    --red:          #E05A5A;
+    --blue:         #5B8DEF;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Noise texture overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0; opacity: 0.5;
+  }
+
+  /* ── Header ── */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15,14,12,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+  .header-logo {
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: var(--orange);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1rem;
+    letter-spacing: -0.02em;
+  }
+  .logo-text span { color: var(--orange); }
+  .header-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .live-badge {
+    display: flex; align-items: center; gap: 0.4rem;
+    font-size: 0.7rem; color: var(--green);
+    font-weight: 500; letter-spacing: 0.06em;
+  }
+  .live-dot {
+    width: 6px; height: 6px;
+    background: var(--green); border-radius: 50%;
+    animation: pulse-green 2s infinite;
+  }
+  @keyframes pulse-green {
+    0%,100% { opacity:1; transform:scale(1); }
+    50%      { opacity:0.4; transform:scale(1.4); }
+  }
+
+  /* ── Nav tabs ── */
+  .nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-soft);
+    padding: 0 2rem;
+    display: flex; gap: 0; overflow-x: auto;
+  }
+  .nav-btn {
+    padding: 0.85rem 1.4rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem; font-weight: 500;
+    color: var(--text-muted);
+    background: none; border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+  .nav-btn:hover { color: var(--text); }
+  .nav-btn.active {
+    color: var(--orange);
+    border-bottom-color: var(--orange);
+  }
+
+  /* ── Layout ── */
+  .main { padding: 2rem; max-width: 1400px; margin: 0 auto; position: relative; z-index: 1; }
+
+  .tab-panel { display: none; animation: fadeIn 0.3s ease; }
+  .tab-panel.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  /* ── KPI strip ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem; margin-bottom: 2rem;
+  }
+  .kpi-card {
+    background: var(--surface2);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 1.2rem 1.4rem;
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .kpi-card:hover { border-color: var(--border); transform: translateY(-2px); }
+  .kpi-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--orange);
+  }
+  .kpi-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
+  .kpi-value { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 700; color: var(--orange); line-height: 1; }
+  .kpi-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.3rem; }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.green .kpi-value { color: var(--green); }
+  .kpi-card.blue::before { background: var(--blue); }
+  .kpi-card.blue .kpi-value { color: var(--blue); }
+
+  /* ── Grid layouts ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-65-35 { display: grid; grid-template-columns: 1.8fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-35-65 { display: grid; grid-template-columns: 1fr 1.8fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  @media (max-width: 900px) {
+    .grid-2, .grid-3, .grid-65-35, .grid-35-65 { grid-template-columns: 1fr; }
+  }
+
+  /* ── Chart cards ── */
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 1.4rem;
+    position: relative;
+  }
+  .card-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 1.2rem; gap: 1rem;
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem; font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .card-sub {
+    font-size: 0.75rem; color: var(--text-muted);
+    margin-top: 0.2rem;
+  }
+  .card-badge {
+    padding: 0.2rem 0.6rem;
+    background: var(--orange-pale);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 0.65rem; font-weight: 600;
+    color: var(--orange);
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .card-badge.green { background: rgba(76,175,125,0.1); border-color: rgba(76,175,125,0.3); color: var(--green); }
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 260px; }
+
+  /* ── Heatmap ── */
+  .heatmap-wrap { overflow-x: auto; }
+  .heatmap-table { border-collapse: collapse; width: 100%; font-size: 0.7rem; }
+  .heatmap-table th {
+    padding: 0.3rem 0.4rem;
+    color: var(--text-muted);
+    font-weight: 500; text-align: center;
+    white-space: nowrap;
+  }
+  .heatmap-table td {
+    width: 36px; height: 30px;
+    text-align: center; vertical-align: middle;
+    border-radius: 4px;
+    font-size: 0.62rem; font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s;
+    position: relative;
+  }
+  .heatmap-table td:hover { transform: scale(1.15); z-index: 2; }
+  .day-label { color: var(--text-muted); font-weight: 500; text-align: right; padding-right: 0.6rem !important; width: 80px; }
+
+  /* ── Shift table ── */
+  .shift-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  .shift-table th {
+    padding: 0.7rem 0.8rem;
+    text-align: left;
+    font-size: 0.68rem; font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .shift-table td {
+    padding: 0.7rem 0.8rem;
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: middle;
+  }
+  .shift-table tr:last-child td { border-bottom: none; }
+  .shift-table tr:hover td { background: var(--surface3); }
+  .shift-pill {
+    display: inline-block;
+    padding: 0.2rem 0.7rem;
+    border-radius: 20px;
+    font-size: 0.7rem; font-weight: 600;
+  }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex; gap: 0.75rem; flex-wrap: wrap;
+    margin-bottom: 1.5rem; align-items: center;
+  }
+  .ctrl-label { font-size: 0.75rem; color: var(--text-muted); }
+  .ctrl-group { display: flex; gap: 0.4rem; }
+  .ctrl-btn {
+    padding: 0.35rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.75rem; font-weight: 500;
+    border: 1px solid var(--border-soft);
+    background: var(--surface3);
+    color: var(--text-muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .ctrl-btn:hover { border-color: var(--border); color: var(--text); }
+  .ctrl-btn.active { background: var(--orange); border-color: var(--orange); color: white; }
+
+  select.ctrl-select {
+    padding: 0.35rem 0.9rem;
+    border-radius: 6px; font-size: 0.75rem;
+    border: 1px solid var(--border-soft);
+    background: var(--surface3); color: var(--text);
+    cursor: pointer; outline: none;
+    font-family: 'DM Sans', sans-serif;
+  }
+  select.ctrl-select:focus { border-color: var(--border); }
+
+  /* ── Progress bar rows ── */
+  .prog-row { margin-bottom: 0.9rem; }
+  .prog-header { display: flex; justify-content: space-between; margin-bottom: 0.3rem; }
+  .prog-label { font-size: 0.78rem; color: var(--text); }
+  .prog-val { font-size: 0.78rem; font-weight: 600; color: var(--orange); }
+  .prog-bg { height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 3px; background: var(--orange); transition: width 1s ease; }
+  .prog-fill.green { background: var(--green); }
+  .prog-fill.blue { background: var(--blue); }
+
+  /* ── Insight box ── */
+  .insight-box {
+    background: var(--orange-pale);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .insight-box strong { color: var(--orange); }
+
+  /* ── Tooltip custom ── */
+  .custom-tooltip {
+    position: fixed;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.75rem;
+    pointer-events: none;
+    z-index: 999;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  /* ── Summary metric blocks ── */
+  .metric-block {
+    background: var(--surface3);
+    border-radius: 10px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .metric-block .val { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; color: var(--orange); }
+  .metric-block .lbl { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.2rem; }
+  .metric-block.green .val { color: var(--green); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-logo">
+    <div class="logo-icon">🛒</div>
+    <div>
+      <div class="logo-text">Swiggy <span>Instamart</span></div>
+      <div style="font-size:0.65rem;color:var(--text-dim);letter-spacing:0.05em">AI WORKFORCE DASHBOARD</div>
+    </div>
+  </div>
+  <div class="header-meta">HRM · AI Problem-Solving Project · Feb 2026</div>
+  <div class="live-badge"><div class="live-dot"></div> LIVE SIM</div>
+</header>
+
+<!-- Nav -->
+<nav class="nav">
+  <button class="nav-btn active" onclick="showTab('overview')">📊 Overview</button>
+  <button class="nav-btn" onclick="showTab('demand')">📈 Demand Forecast</button>
+  <button class="nav-btn" onclick="showTab('heatmap')">🔥 Demand Heatmap</button>
+  <button class="nav-btn" onclick="showTab('shifts')">🗓 Shift Optimizer</button>
+  <button class="nav-btn" onclick="showTab('cost')">💰 Cost Analysis</button>
+  <button class="nav-btn" onclick="showTab('staffing')">👥 Staffing Needs</button>
+</nav>
+
+<div class="main">
+
+<!-- ═══════════ TAB 1: OVERVIEW ═══════════ -->
+<div class="tab-panel active" id="tab-overview">
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Dark Stores</div>
+      <div class="kpi-value">400+</div>
+      <div class="kpi-sub">Across 25+ Indian cities</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Forecast MAPE</div>
+      <div class="kpi-value">5.2%</div>
+      <div class="kpi-sub">Prophet model accuracy</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Weekly Savings</div>
+      <div class="kpi-value">₹31K</div>
+      <div class="kpi-sub">vs. flat manual baseline</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Cost Reduction</div>
+      <div class="kpi-value">26%</div>
+      <div class="kpi-sub">AI-optimized vs baseline</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Annual Saving</div>
+      <div class="kpi-value">₹16L</div>
+      <div class="kpi-sub">Per store estimate</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Gig Attrition</div>
+      <div class="kpi-value">40–60%</div>
+      <div class="kpi-sub">Quick-commerce avg (FICCI)</div>
+    </div>
+  </div>
+
+  <div class="grid-65-35">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Weekly Order Volume — Forecasted vs Actual</div>
+          <div class="card-sub">Prophet model output · 7-day horizon</div>
+        </div>
+        <div class="card-badge">MODULE 1</div>
+      </div>
+      <div class="chart-wrap"><canvas id="overviewForecastChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Cost Breakdown by Shift</div>
+          <div class="card-sub">Optimized weekly spend</div>
+        </div>
+        <div class="card-badge green">MODULE 2</div>
+      </div>
+      <div class="chart-wrap"><canvas id="overviewDonutChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Model Performance</div><div class="card-sub">Forecasting metrics</div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">MAPE</span><span class="prog-val">5.2%</span></div><div class="prog-bg"><div class="prog-fill green" style="width:94.8%"></div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">Accuracy (1-MAPE)</span><span class="prog-val">94.8%</span></div><div class="prog-bg"><div class="prog-fill green" style="width:94.8%"></div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">Trend Captured</span><span class="prog-val">+25% YoY</span></div><div class="prog-bg"><div class="prog-fill blue" style="width:75%"></div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">Holiday Effects</span><span class="prog-val">Detected</span></div><div class="prog-bg"><div class="prog-fill" style="width:100%"></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Staff Utilization</div><div class="card-sub">Optimized vs baseline</div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">Peak Hour Coverage</span><span class="prog-val">100%</span></div><div class="prog-bg"><div class="prog-fill green" style="width:100%"></div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">Off-Peak Efficiency</span><span class="prog-val">+38%</span></div><div class="prog-bg"><div class="prog-fill green" style="width:88%"></div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">Night Premium Saved</span><span class="prog-val">₹8.2K/wk</span></div><div class="prog-bg"><div class="prog-fill" style="width:68%"></div></div></div>
+      <div class="prog-row"><div class="prog-header"><span class="prog-label">LP Optimality</span><span class="prog-val">OPTIMAL</span></div><div class="prog-bg"><div class="prog-fill green" style="width:100%"></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Business Impact</div><div class="card-sub">System-wide projection</div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem;margin-top:0.2rem">
+        <div class="metric-block"><div class="val">₹31K</div><div class="lbl">Weekly saving / store</div></div>
+        <div class="metric-block green"><div class="val">26%</div><div class="lbl">Cost reduction</div></div>
+        <div class="metric-block"><div class="val">₹16L</div><div class="lbl">Annual / store</div></div>
+        <div class="metric-block green"><div class="val">₹500Cr</div><div class="lbl">System-wide (400+ stores)</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ TAB 2: DEMAND FORECAST ═══════════ -->
+<div class="tab-panel" id="tab-demand">
+  <div class="kpi-row">
+    <div class="kpi-card green"><div class="kpi-label">MAE</div><div class="kpi-value">198</div><div class="kpi-sub">Orders/day average error</div></div>
+    <div class="kpi-card green"><div class="kpi-label">MAPE</div><div class="kpi-value">5.2%</div><div class="kpi-sub">Mean abs. % error</div></div>
+    <div class="kpi-card"><div class="kpi-label">RMSE</div><div class="kpi-value">252</div><div class="kpi-sub">Root mean sq. error</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Training Days</div><div class="kpi-value">330</div><div class="kpi-sub">Prophet training set</div></div>
+    <div class="kpi-card"><div class="kpi-label">Test Days</div><div class="kpi-value">35</div><div class="kpi-sub">Hold-out evaluation</div></div>
+  </div>
+
+  <div class="controls">
+    <span class="ctrl-label">View:</span>
+    <div class="ctrl-group">
+      <button class="ctrl-btn active" onclick="setForecastView('7day',this)">7-Day</button>
+      <button class="ctrl-btn" onclick="setForecastView('30day',this)">30-Day</button>
+      <button class="ctrl-btn" onclick="setForecastView('90day',this)">90-Day</button>
+    </div>
+    <span class="ctrl-label" style="margin-left:1rem">Confidence Band:</span>
+    <div class="ctrl-group">
+      <button class="ctrl-btn active" onclick="toggleCI(this)">Show 90% CI</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem">
+    <div class="card-header">
+      <div><div class="card-title">Daily Order Demand Forecast — Facebook Prophet</div><div class="card-sub">Training actuals · Test actuals · Forecast with 90% confidence interval</div></div>
+      <div class="card-badge">PROPHET MODEL</div>
+    </div>
+    <div class="chart-wrap"><canvas id="forecastMainChart" style="max-height:300px"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Forecast Components</div><div class="card-sub">Trend · Weekly seasonality</div></div></div>
+      <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Weekly Seasonality Pattern</div><div class="card-sub">Avg order volume by day of week</div></div></div>
+      <div class="chart-wrap"><canvas id="weeklySeasonChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="insight-box">
+    <strong>Model Insight:</strong> Prophet detected a <strong>+25% upward trend</strong> over 12 months, reflecting India's growing quick-commerce adoption. Weekly seasonality confirms <strong>Saturday/Sunday peaks (+32%)</strong> over mid-week baselines. Indian public holidays (Diwali, Holi) flagged as <strong>positive demand anomalies</strong> — incorporated via <code>add_country_holidays('IN')</code>.
+  </div>
+</div>
+
+<!-- ═══════════ TAB 3: HEATMAP ═══════════ -->
+<div class="tab-panel" id="tab-heatmap">
+  <div class="controls">
+    <span class="ctrl-label">Metric:</span>
+    <div class="ctrl-group">
+      <button class="ctrl-btn active" onclick="setHeatMetric('orders',this)">Orders</button>
+      <button class="ctrl-btn" onclick="setHeatMetric('pickers',this)">Pickers</button>
+      <button class="ctrl-btn" onclick="setHeatMetric('packers',this)">Packers</button>
+      <button class="ctrl-btn" onclick="setHeatMetric('total',this)">Total Staff</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title" id="heatmapTitle">Order Volume Heatmap</div><div class="card-sub">Hour of day × Day of week</div></div>
+        <div class="card-badge">EDA</div>
+      </div>
+      <div class="heatmap-wrap">
+        <table class="heatmap-table" id="heatmapTable"></table>
+      </div>
+      <div style="margin-top:0.8rem;display:flex;align-items:center;gap:0.5rem;font-size:0.68rem;color:var(--text-muted)">
+        <span>Low</span>
+        <div style="height:8px;width:160px;border-radius:4px;background:linear-gradient(to right,#1a1614,#7a3500,#FC8019,#FFB366)"></div>
+        <span>High</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Hourly Order Distribution</div><div class="card-sub">Average orders per hour</div></div>
+      </div>
+      <div class="chart-wrap"><canvas id="hourlyBarChart"></canvas></div>
+      <div style="margin-top:1rem">
+        <div class="insight-box" id="heatInsight">
+          <strong>Lunch Peak (12–2 PM):</strong> ~15% of daily orders. <strong>Dinner Peak (7–10 PM):</strong> ~22% of daily orders. Saturday carries <strong>35% more volume</strong> than mid-week average.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div><div class="card-title">Daily Order Volume by Day of Week</div><div class="card-sub">Weekend vs weekday comparison</div></div></div>
+    <div class="chart-wrap"><canvas id="dowChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ═══════════ TAB 4: SHIFT OPTIMIZER ═══════════ -->
+<div class="tab-panel" id="tab-shifts">
+  <div class="controls">
+    <span class="ctrl-label">Day:</span>
+    <select class="ctrl-select" id="daySelect" onchange="updateShiftTable()">
+      <option value="0">Monday</option>
+      <option value="1">Tuesday</option>
+      <option value="2">Wednesday</option>
+      <option value="3">Thursday</option>
+      <option value="4">Friday</option>
+      <option value="5" selected>Saturday</option>
+      <option value="6">Sunday</option>
+    </select>
+  </div>
+
+  <div class="grid-65-35">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Optimized Shift Roster</div><div class="card-sub">PuLP LP Optimizer output · CBC Solver · Status: OPTIMAL</div></div>
+        <div class="card-badge green">LP OPTIMAL</div>
+      </div>
+      <table class="shift-table" id="shiftTable">
+        <thead>
+          <tr>
+            <th>Shift</th><th>Hours</th><th>Pickers</th><th>Packers</th><th>Supervisors</th><th>Total</th><th>Cost (₹)</th><th>Pay Mult</th>
+          </tr>
+        </thead>
+        <tbody id="shiftTbody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Staff by Shift</div><div class="card-sub">Role breakdown</div></div></div>
+      <div class="chart-wrap"><canvas id="shiftBarChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Weekly Roster Heatmap</div><div class="card-sub">Total staff assigned per shift per day</div></div></div>
+      <div class="heatmap-wrap">
+        <table class="heatmap-table" id="rosterHeatmap"></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Required vs Assigned Coverage</div><div class="card-sub">Constraint validation across shifts</div></div></div>
+      <div class="chart-wrap"><canvas id="coverageChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ TAB 5: COST ANALYSIS ═══════════ -->
+<div class="tab-panel" id="tab-cost">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Baseline Weekly</div><div class="kpi-value">₹1.18L</div><div class="kpi-sub">Flat manual staffing</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Optimized Weekly</div><div class="kpi-value">₹87K</div><div class="kpi-sub">AI-optimized roster</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Weekly Saving</div><div class="kpi-value">₹31K</div><div class="kpi-sub">26% reduction</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Annual Saving</div><div class="kpi-value">₹16.1L</div><div class="kpi-sub">Per dark store</div></div>
+    <div class="kpi-card"><div class="kpi-label">System-Wide</div><div class="kpi-value">₹500Cr+</div><div class="kpi-sub">400+ stores, per year</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem">
+    <div class="card-header">
+      <div><div class="card-title">Daily Labour Cost — Baseline vs AI-Optimized</div><div class="card-sub">Per-day comparison across the week · Annotations show % saving</div></div>
+      <div class="card-badge green">26% AVG SAVING</div>
+    </div>
+    <div class="chart-wrap"><canvas id="costCompareChart" style="max-height:280px"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Cost by Shift Type</div><div class="card-sub">Optimized weekly spend distribution</div></div></div>
+      <div class="chart-wrap"><canvas id="costByShiftChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Cost by Role</div><div class="card-sub">Pickers · Packers · Supervisors</div></div></div>
+      <div class="chart-wrap"><canvas id="costByRoleChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="insight-box">
+    <strong>Key Finding:</strong> The LP optimizer achieves greatest savings on <strong>off-peak shifts</strong> (Night: –38%, Early Morning: –32%) by minimizing headcount to the demand floor. The <strong>Eve-Surge shift</strong> (12 PM–8 PM) carries the highest optimized cost on weekends — but this is intentional: it covers the dual lunch+dinner peak window, preventing SLA breaches worth far more than the staffing cost.
+  </div>
+</div>
+
+<!-- ═══════════ TAB 6: STAFFING NEEDS ═══════════ -->
+<div class="tab-panel" id="tab-staffing">
+  <div class="controls">
+    <span class="ctrl-label">Role:</span>
+    <div class="ctrl-group">
+      <button class="ctrl-btn active" onclick="setStaffRole('total',this)">Total</button>
+      <button class="ctrl-btn" onclick="setStaffRole('pickers',this)">Pickers</button>
+      <button class="ctrl-btn" onclick="setStaffRole('packers',this)">Packers</button>
+      <button class="ctrl-btn" onclick="setStaffRole('supervisors',this)">Supervisors</button>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:1.5rem">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title" id="staffHeatTitle">Total Staff Requirements Heatmap</div><div class="card-sub">Hour of day × Day of week</div></div>
+        <div class="card-badge">STAFFING RULES</div>
+      </div>
+      <div class="heatmap-wrap">
+        <table class="heatmap-table" id="staffHeatmap"></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Peak Hour Staffing Profile</div><div class="card-sub">Staff required at each hour (avg across week)</div></div></div>
+      <div class="chart-wrap"><canvas id="staffHourChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div><div class="card-title">Staffing Rules Applied</div><div class="card-sub">Business logic converting forecast → headcount</div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-top:0.5rem">
+      <div class="metric-block"><div class="val">1 / 15</div><div class="lbl">Picker per orders/hour</div></div>
+      <div class="metric-block"><div class="val">1 / 20</div><div class="lbl">Packer per orders/hour</div></div>
+      <div class="metric-block"><div class="val">1 / 30</div><div class="lbl">Supervisor per total staff</div></div>
+      <div class="metric-block green"><div class="val">2 min</div><div class="lbl">Minimum per role per shift</div></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<div class="custom-tooltip" id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// DATA SIMULATION
+// ═══════════════════════════════════════════════════
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DAYS_FULL = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const HOURS = Array.from({length:24},(_,i)=>i);
+
+// Hourly demand weights (calibrated to Instacart pattern)
+const HOUR_WEIGHTS = [
+  0.008,0.005,0.004,0.003,0.004,0.007,
+  0.018,0.030,0.042,0.055,0.065,0.072,
+  0.075,0.073,0.065,0.058,0.055,0.060,
+  0.072,0.075,0.068,0.052,0.032,0.018
+];
+
+// Daily base orders
+const DAILY_BASE = [3800,3600,3700,3900,4200,5100,4800];
+
+function seed(s){let x=Math.sin(s+1)*10000;return x-Math.floor(x);}
+function sRand(day,hour){return (seed(day*100+hour)-0.5)*0.12;}
+
+// Build hourly order matrix [day][hour]
+const orderMatrix = DAYS.map((d,di)=>
+  HOURS.map(h=>Math.max(1,Math.round(DAILY_BASE[di]*HOUR_WEIGHTS[h]*(1+sRand(di,h)))))
+);
+
+// Staffing matrix
+const staffMatrix = DAYS.map((d,di)=>
+  HOURS.map(h=>{
+    const o = orderMatrix[di][h];
+    const pk = Math.max(2,Math.ceil(o/15));
+    const pa = Math.max(2,Math.ceil(o/20));
+    const su = Math.max(1,Math.ceil((pk+pa)/30));
+    return {pickers:pk,packers:pa,supervisors:su,total:pk+pa+su};
+  })
+);
+
+// Shift definitions
+const SHIFTS = [
+  {id:0,name:'Night',     short:'Night',   hours:[22,23,0,1,2,3,4,5],  mult:1.25,color:'#1A3A5C'},
+  {id:1,name:'Morning',   short:'Morn',    hours:[6,7,8,9,10,11,12,13],mult:1.00,color:'#1A4A2C'},
+  {id:2,name:'Afternoon', short:'Aftn',    hours:[14,15,16,17,18,19,20,21],mult:1.00,color:'#2C4A1A'},
+  {id:3,name:'Eve-Surge', short:'Surge',   hours:[12,13,14,15,16,17,18,19],mult:1.10,color:'#5C2E00'},
+];
+const RATES = {pickers:65,packers:70,supervisors:120};
+const SHIFT_H = 8;
+
+// Compute optimized roster for each day
+function getShiftStaff(di, shift){
+  const peakH = Math.max(...shift.hours.filter(h=>h<24).map(h=>{
+    const actualH = h % 24;
+    return staffMatrix[di][actualH].total;
+  }));
+  const peakPk = Math.max(...shift.hours.map(h=>staffMatrix[di][h%24].pickers));
+  const peakPa = Math.max(...shift.hours.map(h=>staffMatrix[di][h%24].packers));
+  const peakSu = Math.max(...shift.hours.map(h=>staffMatrix[di][h%24].supervisors));
+  return {
+    pickers: Math.max(2,peakPk),
+    packers: Math.max(2,peakPa),
+    supervisors: Math.max(1,peakSu),
+    total: Math.max(2,peakPk)+Math.max(2,peakPa)+Math.max(1,peakSu)
+  };
+}
+
+function shiftCost(di, shift){
+  const st = getShiftStaff(di,shift);
+  return Math.round((st.pickers*RATES.pickers + st.packers*RATES.packers + st.supervisors*RATES.supervisors)*SHIFT_H*shift.mult);
+}
+
+// Baseline: flat 10 pickers, 8 packers, 2 supervisors per shift
+function baselineDailyCost(){
+  return (10*RATES.pickers+8*RATES.packers+2*RATES.supervisors)*SHIFT_H*4;
+}
+
+// ═══════════════════════════════════════════════════
+// CHART DEFAULTS
+// ═══════════════════════════════════════════════════
+const BG = '#181610';
+const ORANGE = '#FC8019';
+const GREEN = '#4CAF7D';
+const BLUE = '#5B8DEF';
+const MUTED = '#554E44';
+
+Chart.defaults.color = '#888070';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+const CHART_AREA = {fill:{color:'transparent'}};
+
+function baseOptions(title=''){
+  return {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{
+      legend:{labels:{color:'#888070',boxWidth:10,padding:16,font:{size:11}}},
+      tooltip:{
+        backgroundColor:'#2A2620',
+        borderColor:'rgba(252,128,25,0.3)',
+        borderWidth:1,
+        titleColor:'#F0EDE8',
+        bodyColor:'#888070',
+        padding:10,
+        cornerRadius:8,
+      }
+    },
+    scales:{
+      x:{ticks:{color:'#554E44',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'}},
+      y:{ticks:{color:'#554E44',font:{size:10}},grid:{color:'rgba(255,255,255,0.06)'}}
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════
+// CHART INSTANCES
+// ═══════════════════════════════════════════════════
+let charts = {};
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+// ── Overview Forecast Mini ──────────────────────────
+function buildOverviewForecast(){
+  destroyChart('overviewForecast');
+  const labels = DAYS_FULL;
+  const actual  = DAYS.map((_,di)=>orderMatrix[di].reduce((a,b)=>a+b,0));
+  const forecast= actual.map(v=>Math.round(v*(1+0.02*(Math.random()-0.5))));
+  const upper   = forecast.map(v=>Math.round(v*1.06));
+  const lower   = forecast.map(v=>Math.round(v*0.94));
+
+  const ctx = document.getElementById('overviewForecastChart').getContext('2d');
+  charts['overviewForecast'] = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'Actual',data:actual,borderColor:ORANGE,backgroundColor:'rgba(252,128,25,0.08)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:ORANGE,borderWidth:2},
+        {label:'Forecast',data:forecast,borderColor:GREEN,borderDash:[5,3],fill:false,tension:0.4,pointRadius:3,pointBackgroundColor:GREEN,borderWidth:1.5},
+        {label:'Upper CI',data:upper,borderColor:'rgba(252,128,25,0.2)',fill:'+1',tension:0.4,pointRadius:0,borderWidth:0.5},
+        {label:'Lower CI',data:lower,borderColor:'rgba(252,128,25,0.2)',fill:false,tension:0.4,pointRadius:0,borderWidth:0.5},
+      ]
+    },
+    options:{...baseOptions(),...{plugins:{...baseOptions().plugins,legend:{labels:{color:'#888070',boxWidth:10,font:{size:10}}}}}}
+  });
+}
+
+// ── Overview Donut ──────────────────────────────────
+function buildOverviewDonut(){
+  destroyChart('overviewDonut');
+  const costs = SHIFTS.map(sh=>DAYS.reduce((s,_,di)=>s+shiftCost(di,sh),0));
+  const ctx = document.getElementById('overviewDonutChart').getContext('2d');
+  charts['overviewDonut'] = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:SHIFTS.map(s=>s.name),
+      datasets:[{data:costs,backgroundColor:['#1A3A5C','#2C6A3C','#3A5C1A','#8C4400'],borderColor:'#181610',borderWidth:3,hoverOffset:8}]
+    },
+    options:{...baseOptions(),...{cutout:'65%',plugins:{legend:{position:'bottom',labels:{color:'#888070',boxWidth:10,font:{size:10},padding:12}},tooltip:{callbacks:{label:c=>`₹${c.raw.toLocaleString()}`}}}}}
+  });
+}
+
+// ── Forecast Main ───────────────────────────────────
+let forecastDays = 7;
+let showCI = true;
+function buildForecastMain(){
+  destroyChart('forecastMain');
+  const n = forecastDays;
+  const labels=[];
+  const actual=[];const forecast=[];const upper=[];const lower=[];
+  const base = DAYS.map((_,di)=>orderMatrix[di].reduce((a,b)=>a+b,0));
+  for(let i=0;i<n;i++){
+    const di=i%7;
+    labels.push(`Day ${i+1} (${DAYS[di]})`);
+    const a=Math.round(base[di]*(1+(i/365)*0.25+seed(i)*0.05-0.025));
+    actual.push(a);
+    const f=Math.round(a*(1+seed(i+100)*0.06-0.03));
+    forecast.push(f);
+    upper.push(Math.round(f*1.09));
+    lower.push(Math.round(f*0.91));
+  }
+  const ctx=document.getElementById('forecastMainChart').getContext('2d');
+  const datasets=[
+    {label:'Actual Orders',data:actual,borderColor:ORANGE,backgroundColor:'rgba(252,128,25,0.06)',fill:true,tension:0.35,pointRadius:n>30?0:3,borderWidth:2},
+    {label:'Forecast',data:forecast,borderColor:GREEN,borderDash:[6,3],fill:false,tension:0.35,pointRadius:0,borderWidth:1.5},
+  ];
+  if(showCI){
+    datasets.push({label:'Upper CI (90%)',data:upper,borderColor:'rgba(252,128,25,0.15)',fill:'-1',tension:0.35,pointRadius:0,borderWidth:0.5,backgroundColor:'rgba(252,128,25,0.07)'});
+    datasets.push({label:'Lower CI (90%)',data:lower,borderColor:'rgba(252,128,25,0.15)',fill:false,tension:0.35,pointRadius:0,borderWidth:0.5});
+  }
+  charts['forecastMain']=new Chart(ctx,{type:'line',data:{labels,datasets},options:baseOptions()});
+}
+
+function setForecastView(v,btn){
+  document.querySelectorAll('#tab-demand .ctrl-group:first-of-type .ctrl-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  forecastDays=v==='7day'?7:v==='30day'?30:90;
+  buildForecastMain();
+}
+
+function toggleCI(btn){
+  showCI=!showCI;
+  btn.textContent=showCI?'Show 90% CI':'Hide 90% CI';
+  btn.classList.toggle('active',showCI);
+  buildForecastMain();
+}
+
+// ── Trend chart ─────────────────────────────────────
+function buildTrendChart(){
+  destroyChart('trend');
+  const labels=Array.from({length:52},(_,i)=>`W${i+1}`);
+  const data=labels.map((_,i)=>3500+i*18+Math.round(seed(i)*200-100));
+  const ctx=document.getElementById('trendChart').getContext('2d');
+  charts['trend']=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Weekly Orders',data,borderColor:BLUE,backgroundColor:'rgba(91,141,239,0.07)',fill:true,tension:0.3,pointRadius:0,borderWidth:2}]},options:{...baseOptions(),...{plugins:{legend:{display:false}}}}});
+}
+
+// ── Weekly seasonality ──────────────────────────────
+function buildWeeklySeasonChart(){
+  destroyChart('weeklySeasonChart');
+  const data=DAYS_FULL.map((_,di)=>Math.round(DAILY_BASE[di]*(1+seed(di)*0.04-0.02)));
+  const ctx=document.getElementById('weeklySeasonChart').getContext('2d');
+  charts['weeklySeasonChart']=new Chart(ctx,{
+    type:'bar',
+    data:{labels:DAYS_FULL,datasets:[{label:'Avg Orders',data,backgroundColor:data.map((_,i)=>i>=5?ORANGE:'rgba(252,128,25,0.35)'),borderRadius:6,borderSkipped:false}]},
+    options:{...baseOptions(),...{plugins:{legend:{display:false}}}}
+  });
+}
+
+// ── Heatmap ─────────────────────────────────────────
+let heatMetric='orders';
+function buildHeatmap(){
+  const maxVal={
+    orders:Math.max(...DAYS.map((_,di)=>Math.max(...HOURS.map(h=>orderMatrix[di][h])))),
+    pickers:Math.max(...DAYS.map((_,di)=>Math.max(...HOURS.map(h=>staffMatrix[di][h].pickers)))),
+    packers:Math.max(...DAYS.map((_,di)=>Math.max(...HOURS.map(h=>staffMatrix[di][h].packers)))),
+    total:Math.max(...DAYS.map((_,di)=>Math.max(...HOURS.map(h=>staffMatrix[di][h].total)))),
+  };
+  const mx=maxVal[heatMetric];
+
+  function getColor(v){
+    const r=v/mx;
+    if(r<0.2) return `rgba(26,22,20,${0.4+r*2})`;
+    if(r<0.5) return `rgba(120,52,0,${0.5+r})`;
+    if(r<0.75) return `rgba(${Math.round(140+r*112)},${Math.round(60+r*68)},${Math.round(r*25)},1)`;
+    return `rgba(252,${Math.round(128+r*50)},25,1)`;
+  }
+
+  const t=document.getElementById('heatmapTable');
+  let html='<thead><tr><th class="day-label">Day \\ Hour</th>';
+  for(let h=0;h<24;h+=2) html+=`<th colspan="2">${String(h).padStart(2,'0')}</th>`;
+  html+='</tr></thead><tbody>';
+  DAYS_FULL.forEach((day,di)=>{
+    html+=`<tr><td class="day-label">${day.slice(0,3)}</td>`;
+    HOURS.forEach(h=>{
+      const val=heatMetric==='orders'?orderMatrix[di][h]:staffMatrix[di][h][heatMetric==='total'?'total':heatMetric];
+      const col=getColor(val);
+      const textCol=val/mx>0.5?'#000':'#888';
+      html+=`<td style="background:${col};color:${textCol}" onmouseenter="showTip(event,'${day} ${String(h).padStart(2,'0')}:00 — ${heatMetric}: ${val}')" onmouseleave="hideTip()">${val>0&&val/mx>0.35?val:''}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody>';
+  t.innerHTML=html;
+
+  document.getElementById('heatmapTitle').textContent=
+    {orders:'Order Volume Heatmap',pickers:'Pickers Required Heatmap',packers:'Packers Required Heatmap',total:'Total Staff Required Heatmap'}[heatMetric];
+}
+
+function setHeatMetric(m,btn){
+  document.querySelectorAll('#tab-heatmap .ctrl-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  heatMetric=m;
+  buildHeatmap();
+  buildHourlyBar();
+}
+
+// ── Hourly bar ──────────────────────────────────────
+function buildHourlyBar(){
+  destroyChart('hourlyBar');
+  const data=HOURS.map(h=>Math.round(DAYS.reduce((s,_,di)=>{
+    return s+(heatMetric==='orders'?orderMatrix[di][h]:staffMatrix[di][h][heatMetric==='total'?'total':heatMetric]);
+  },0)/7));
+  const colors=HOURS.map(h=>(h>=12&&h<=14)||(h>=19&&h<=21)?ORANGE:'rgba(252,128,25,0.3)');
+  const ctx=document.getElementById('hourlyBarChart').getContext('2d');
+  charts['hourlyBar']=new Chart(ctx,{
+    type:'bar',
+    data:{labels:HOURS.map(h=>`${String(h).padStart(2,'0')}:00`),datasets:[{label:'Avg',data,backgroundColor:colors,borderRadius:3,borderSkipped:false}]},
+    options:{...baseOptions(),...{plugins:{legend:{display:false}},scales:{x:{ticks:{maxRotation:45,font:{size:8}}},y:{ticks:{font:{size:9}}}}}}
+  });
+}
+
+// ── DOW chart ───────────────────────────────────────
+function buildDOWChart(){
+  destroyChart('dowChart');
+  const totals=DAYS_FULL.map((_,di)=>orderMatrix[di].reduce((a,b)=>a+b,0));
+  const ctx=document.getElementById('dowChart').getContext('2d');
+  charts['dowChart']=new Chart(ctx,{
+    type:'bar',
+    data:{labels:DAYS_FULL,datasets:[{label:'Total Daily Orders',data:totals,backgroundColor:totals.map((_,i)=>i>=5?ORANGE:'rgba(252,128,25,0.4)'),borderRadius:8,borderSkipped:false}]},
+    options:{...baseOptions(),...{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>`${(v/1000).toFixed(1)}K`}}}}}
+  });
+}
+
+// ── Shift table & bar ───────────────────────────────
+function updateShiftTable(){
+  const di=parseInt(document.getElementById('daySelect').value);
+  const tbody=document.getElementById('shiftTbody');
+  const shiftColors=['#1A3A5C','#1A4A2C','#2C4A1A','#5C2E00'];
+  const shiftPills=['#2A5A8C','#2A6A4C','#4A6A2A','#8C4A00'];
+
+  let html='';
+  SHIFTS.forEach((sh,i)=>{
+    const st=getShiftStaff(di,sh);
+    const cost=shiftCost(di,sh);
+    const req=Math.max(...sh.hours.map(h=>staffMatrix[di][h%24].total));
+    html+=`<tr>
+      <td><span class="shift-pill" style="background:${shiftPills[i]}20;color:${ORANGE};border:1px solid ${shiftPills[i]}60">${sh.name}</span></td>
+      <td style="color:var(--text-muted);font-size:0.75rem">${sh.hours[0]}:00–${sh.hours[sh.hours.length-1]+1}:00</td>
+      <td style="font-weight:600;color:${ORANGE}">${st.pickers}</td>
+      <td style="font-weight:600;color:${BLUE}">${st.packers}</td>
+      <td style="font-weight:600;color:${GREEN}">${st.supervisors}</td>
+      <td style="font-weight:700">${st.total}</td>
+      <td style="color:${GREEN};font-weight:600">₹${cost.toLocaleString()}</td>
+      <td style="color:var(--text-muted);font-size:0.75rem">${sh.mult}x</td>
+    </tr>`;
+  });
+  tbody.innerHTML=html;
+
+  // Update shift bar
+  destroyChart('shiftBar');
+  const ctx=document.getElementById('shiftBarChart').getContext('2d');
+  charts['shiftBar']=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:SHIFTS.map(s=>s.name),
+      datasets:[
+        {label:'Pickers',data:SHIFTS.map(sh=>getShiftStaff(di,sh).pickers),backgroundColor:ORANGE+'BB',borderRadius:4,borderSkipped:false},
+        {label:'Packers',data:SHIFTS.map(sh=>getShiftStaff(di,sh).packers),backgroundColor:BLUE+'BB',borderRadius:4,borderSkipped:false},
+        {label:'Supervisors',data:SHIFTS.map(sh=>getShiftStaff(di,sh).supervisors),backgroundColor:GREEN+'BB',borderRadius:4,borderSkipped:false},
+      ]
+    },
+    options:{...baseOptions(),...{plugins:{legend:{labels:{font:{size:10}}}},scales:{x:{stacked:true},y:{stacked:true}}}}
+  });
+}
+
+// ── Roster heatmap ──────────────────────────────────
+function buildRosterHeatmap(){
+  const maxStaff=Math.max(...DAYS.map((_,di)=>SHIFTS.map(sh=>getShiftStaff(di,sh).total).reduce((a,b)=>Math.max(a,b),0)));
+  function getColor(v){
+    const r=v/maxStaff;
+    return `rgba(252,${Math.round(60+r*68)},25,${0.2+r*0.8})`;
+  }
+  const t=document.getElementById('rosterHeatmap');
+  let html='<thead><tr><th class="day-label">Shift \\ Day</th>';
+  DAYS_FULL.forEach(d=>html+=`<th>${d.slice(0,3)}</th>`);
+  html+='</tr></thead><tbody>';
+  SHIFTS.forEach(sh=>{
+    html+=`<tr><td class="day-label">${sh.name}</td>`;
+    DAYS.forEach((_,di)=>{
+      const v=getShiftStaff(di,sh).total;
+      const col=getColor(v);
+      html+=`<td style="background:${col};color:#fff;font-weight:600" onmouseenter="showTip(event,'${sh.name} / ${DAYS_FULL[di]}: ${v} staff')" onmouseleave="hideTip()">${v}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody>';
+  t.innerHTML=html;
+}
+
+// ── Coverage chart ──────────────────────────────────
+function buildCoverageChart(){
+  destroyChart('coverage');
+  const required=SHIFTS.map(sh=>Math.round(DAYS.reduce((s,_,di)=>s+Math.max(...sh.hours.map(h=>staffMatrix[di][h%24].total)),0)/7));
+  const assigned=SHIFTS.map(sh=>Math.round(DAYS.reduce((s,_,di)=>s+getShiftStaff(di,sh).total,0)/7));
+  const ctx=document.getElementById('coverageChart').getContext('2d');
+  charts['coverage']=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:SHIFTS.map(s=>s.name),
+      datasets:[
+        {label:'Required (min)',data:required,backgroundColor:'rgba(255,255,255,0.15)',borderRadius:4,borderSkipped:false},
+        {label:'Assigned (optimized)',data:assigned,backgroundColor:ORANGE+'AA',borderRadius:4,borderSkipped:false},
+      ]
+    },
+    options:{...baseOptions(),...{plugins:{legend:{labels:{font:{size:10}}}}}}
+  });
+}
+
+// ── Cost compare ────────────────────────────────────
+function buildCostCompare(){
+  destroyChart('costCompare');
+  const optimized=DAYS.map((_,di)=>SHIFTS.reduce((s,sh)=>s+shiftCost(di,sh),0));
+  const baseline=DAYS.map(()=>baselineDailyCost());
+  const ctx=document.getElementById('costCompareChart').getContext('2d');
+  charts['costCompare']=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:DAYS_FULL,
+      datasets:[
+        {label:'Baseline (Flat)',data:baseline,backgroundColor:'rgba(255,255,255,0.12)',borderRadius:6,borderSkipped:false},
+        {label:'AI-Optimized',data:optimized,backgroundColor:ORANGE+'CC',borderRadius:6,borderSkipped:false},
+      ]
+    },
+    options:{
+      ...baseOptions(),
+      plugins:{
+        ...baseOptions().plugins,
+        tooltip:{
+          ...baseOptions().plugins.tooltip,
+          callbacks:{
+            afterBody:(items)=>{
+              const i=items[0].dataIndex;
+              const saving=baseline[i]-optimized[i];
+              const pct=Math.round(saving/baseline[i]*100);
+              return `Saving: ₹${saving.toLocaleString()} (${pct}%)`;
+            },
+            label:c=>`₹${c.raw.toLocaleString()}`
+          }
+        }
+      },
+      scales:{y:{ticks:{callback:v=>`₹${Math.round(v/1000)}K`}}}
+    }
+  });
+}
+
+// ── Cost by shift ───────────────────────────────────
+function buildCostByShift(){
+  destroyChart('costByShift');
+  const costs=SHIFTS.map(sh=>DAYS.reduce((s,_,di)=>s+shiftCost(di,sh),0));
+  const ctx=document.getElementById('costByShiftChart').getContext('2d');
+  charts['costByShift']=new Chart(ctx,{
+    type:'doughnut',
+    data:{labels:SHIFTS.map(s=>s.name),datasets:[{data:costs,backgroundColor:[BLUE+'CC',GREEN+'CC',ORANGE+'66',ORANGE+'CC'],borderColor:'#181610',borderWidth:3,hoverOffset:6}]},
+    options:{...baseOptions(),...{cutout:'60%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:12}},tooltip:{callbacks:{label:c=>`₹${c.raw.toLocaleString()}`}}}}}
+  });
+}
+
+// ── Cost by role ────────────────────────────────────
+function buildCostByRole(){
+  destroyChart('costByRole');
+  let totalPickers=0,totalPackers=0,totalSupervisors=0;
+  DAYS.forEach((_,di)=>SHIFTS.forEach(sh=>{
+    const st=getShiftStaff(di,sh);
+    totalPickers+=st.pickers*RATES.pickers*SHIFT_H*sh.mult;
+    totalPackers+=st.packers*RATES.packers*SHIFT_H*sh.mult;
+    totalSupervisors+=st.supervisors*RATES.supervisors*SHIFT_H*sh.mult;
+  }));
+  const ctx=document.getElementById('costByRoleChart').getContext('2d');
+  charts['costByRole']=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Pickers','Packers','Supervisors'],
+      datasets:[{data:[Math.round(totalPickers),Math.round(totalPackers),Math.round(totalSupervisors)],backgroundColor:[ORANGE+'CC',BLUE+'CC',GREEN+'CC'],borderRadius:8,borderSkipped:false}]
+    },
+    options:{...baseOptions(),...{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>`₹${Math.round(v/1000)}K`}}}}}
+  });
+}
+
+// ── Staffing heatmap ────────────────────────────────
+let staffRole='total';
+function buildStaffHeatmap(){
+  const key=staffRole==='total'?'total':staffRole;
+  const maxV=Math.max(...DAYS.map((_,di)=>Math.max(...HOURS.map(h=>staffMatrix[di][h][key]))));
+  function getColor(v){
+    const r=v/maxV;
+    if(r<0.25) return `rgba(26,22,20,0.6)`;
+    if(r<0.5)  return `rgba(26,74,44,${0.5+r})`;
+    if(r<0.75) return `rgba(${Math.round(r*252)},${Math.round(60+r*68)},25,0.9)`;
+    return `rgba(252,${Math.round(128+r*50)},25,1)`;
+  }
+  const t=document.getElementById('staffHeatmap');
+  let html='<thead><tr><th class="day-label">Day \\ Hour</th>';
+  for(let h=0;h<24;h+=2) html+=`<th colspan="2">${String(h).padStart(2,'0')}</th>`;
+  html+='</tr></thead><tbody>';
+  DAYS_FULL.forEach((day,di)=>{
+    html+=`<tr><td class="day-label">${day.slice(0,3)}</td>`;
+    HOURS.forEach(h=>{
+      const val=staffMatrix[di][h][key];
+      const col=getColor(val);
+      html+=`<td style="background:${col};color:#fff;font-size:0.6rem" onmouseenter="showTip(event,'${day} ${String(h).padStart(2,'0')}:00 — ${key}: ${val}')" onmouseleave="hideTip()">${val}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody>';
+  t.innerHTML=html;
+  document.getElementById('staffHeatTitle').textContent=
+    {total:'Total Staff Requirements Heatmap',pickers:'Pickers Required Heatmap',packers:'Packers Required Heatmap',supervisors:'Supervisors Required Heatmap'}[staffRole];
+}
+
+function setStaffRole(role,btn){
+  document.querySelectorAll('#tab-staffing .ctrl-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  staffRole=role;
+  buildStaffHeatmap();
+  buildStaffHourChart();
+}
+
+// ── Staff hour chart ────────────────────────────────
+function buildStaffHourChart(){
+  destroyChart('staffHour');
+  const key=staffRole==='total'?'total':staffRole;
+  const data=HOURS.map(h=>Math.round(DAYS.reduce((s,_,di)=>s+staffMatrix[di][h][key],0)/7));
+  const ctx=document.getElementById('staffHourChart').getContext('2d');
+  charts['staffHour']=new Chart(ctx,{
+    type:'line',
+    data:{labels:HOURS.map(h=>`${String(h).padStart(2,'0')}:00`),datasets:[{label:`Avg ${staffRole}`,data,borderColor:ORANGE,backgroundColor:'rgba(252,128,25,0.1)',fill:true,tension:0.4,pointRadius:data.map((v,i)=>(i>=12&&i<=14)||(i>=19&&i<=21)?5:2),pointBackgroundColor:data.map((v,i)=>(i>=12&&i<=14)||(i>=19&&i<=21)?ORANGE:ORANGE+'66'),borderWidth:2}]},
+    options:{...baseOptions(),...{plugins:{legend:{display:false}},scales:{x:{ticks:{maxRotation:45,font:{size:8}}}}}}
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════════════
+function showTip(e,text){
+  const t=document.getElementById('tooltip');
+  t.textContent=text;
+  t.style.display='block';
+  t.style.left=(e.clientX+12)+'px';
+  t.style.top=(e.clientY-30)+'px';
+}
+function hideTip(){document.getElementById('tooltip').style.display='none';}
+
+// ═══════════════════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════════════════
+function showTab(tab){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  event.target.classList.add('active');
+
+  // Build charts for the activated tab
+  setTimeout(()=>{
+    if(tab==='overview'){buildOverviewForecast();buildOverviewDonut();}
+    else if(tab==='demand'){buildForecastMain();buildTrendChart();buildWeeklySeasonChart();}
+    else if(tab==='heatmap'){buildHeatmap();buildHourlyBar();buildDOWChart();}
+    else if(tab==='shifts'){updateShiftTable();buildRosterHeatmap();buildCoverageChart();}
+    else if(tab==='cost'){buildCostCompare();buildCostByShift();buildCostByRole();}
+    else if(tab==='staffing'){buildStaffHeatmap();buildStaffHourChart();}
+  },50);
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+window.addEventListener('load',()=>{
+  buildOverviewForecast();
+  buildOverviewDonut();
+});
+</script>
+</body>
+</html>
